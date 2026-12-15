@@ -34,6 +34,12 @@ const CONNECT_METHOD_MAP = {
   'Power Strip with Energy Monitoring': 'powerStrip',
 };
 
+// Models the tapo crate doesn't recognise yet (it reports them as "Generic
+// Device") but that speak the same API as a supported model.
+const MODEL_TYPE_OVERRIDES = {
+  P100M: 'Plug',
+};
+
 class TapoPlatform {
   constructor(log, config, api) {
     this.log = log;
@@ -122,6 +128,9 @@ class TapoPlatform {
       anyScanSucceeded = true;
       const { devices, errors } = result.value;
       for (const device of devices) {
+        if (device.deviceType === 'Generic Device' && MODEL_TYPE_OVERRIDES[device.model]) {
+          device.deviceType = MODEL_TYPE_OVERRIDES[device.model];
+        }
         devicesById.set(device.deviceId, device);
       }
       for (const failure of errors) {

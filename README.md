@@ -6,7 +6,7 @@ Devices are **automatically discovered** on your local network — no manual IP 
 
 ## Supported Devices
 
-- **Plugs** (P100, P105) — on/off control
+- **Plugs** (P100, P100M, P105) — on/off control
 - **Plugs with Energy Monitoring** (P110, P110M, P115) — on/off control
 - **Light Bulbs** (L510, L520, L610) — on/off, brightness
 - **Color Light Bulbs** (L530, L535, L630) — on/off, brightness, hue, saturation, color temperature
