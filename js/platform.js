@@ -34,10 +34,16 @@ const CONNECT_METHOD_MAP = {
   'Power Strip with Energy Monitoring': 'powerStrip',
 };
 
-// Models the tapo crate doesn't recognise yet (it reports them as "Generic
-// Device") but that speak the same API as a supported model.
+// Models the tapo crate doesn't recognise yet but that speak the same API as
+// a supported model.  The crate's fallback type name has changed between
+// releases ("Generic Device", then "Other"), so overrides apply whenever the
+// reported type is one we can't handle, and stop mattering once the crate
+// maps the model itself.
 const MODEL_TYPE_OVERRIDES = {
+  // Matter variant of the P100 (#3).
   P100M: 'Plug',
+  // Mapped as a color light on tapo's main branch, not yet released.
+  L531: 'Color Light',
 };
 
 class TapoPlatform {
@@ -128,7 +134,7 @@ class TapoPlatform {
       anyScanSucceeded = true;
       const { devices, errors } = result.value;
       for (const device of devices) {
-        if (device.deviceType === 'Generic Device' && MODEL_TYPE_OVERRIDES[device.model]) {
+        if (!DEVICE_TYPE_MAP[device.deviceType] && MODEL_TYPE_OVERRIDES[device.model]) {
           device.deviceType = MODEL_TYPE_OVERRIDES[device.model];
         }
         devicesById.set(device.deviceId, device);
