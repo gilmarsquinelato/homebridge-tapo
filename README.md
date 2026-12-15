@@ -71,7 +71,7 @@ To run as a child bridge (recommended), add the `_bridge` section with a unique 
 
 ## Building from Source
 
-Requires Rust toolchain (`rustup`) and Node.js >= 18.
+Requires Rust 1.96 or newer (`rustup update stable`) and Node.js >= 18.
 
 ```bash
 npm install
