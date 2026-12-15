@@ -54,9 +54,20 @@ To run as a child bridge (recommended), add the `_bridge` section with a unique 
 | `email` | — | TP-Link account email (required) |
 | `password` | — | TP-Link account password (required) |
 | `broadcastAddress` | `255.255.255.255` | Network broadcast address for discovery |
-| `discoveryTimeout` | `5` | Seconds to wait for device responses |
+| `deviceAddresses` | `[]` | IP addresses to probe directly, for devices on another subnet/VLAN or when running in Docker without host networking |
+| `discoveryTimeout` | `10` | Seconds to wait for device responses |
 | `pollingInterval` | `300` | Seconds between device discovery scans (finds new/relocated devices) |
 | `stateInterval` | `10` | Seconds between state polls — how quickly HomeKit reflects changes made outside of it |
+
+### Devices not discovered?
+
+- **Devices on another subnet/VLAN, or Homebridge in Docker:** UDP broadcasts don't cross routers. List the devices' IPs in `deviceAddresses` (and give them a DHCP reservation so the IP doesn't change):
+
+  ```json
+  "deviceAddresses": ["192.168.20.15", "192.168.20.16"]
+  ```
+
+- **"answered discovery but could not be set up" in the log:** the device was found but logging in failed. Double-check your TP-Link email/password and enable **Third-Party Compatibility** in the Tapo app (Me → Tapo Lab).
 
 ## Building from Source
 

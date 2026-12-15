@@ -30,10 +30,19 @@
         "default": "255.255.255.255",
         "description": "Network broadcast address for device discovery (e.g., 192.168.1.255)"
       },
+      "deviceAddresses": {
+        "title": "Device IP Addresses",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "title": "IP Address"
+        },
+        "description": "Optional. IP addresses of devices to probe directly, in addition to the broadcast. Use this when devices are on a different subnet or VLAN than Homebridge, or when Homebridge runs in Docker without host networking. Give the devices a fixed IP (DHCP reservation) in your router."
+      },
       "discoveryTimeout": {
         "title": "Discovery Timeout (seconds)",
         "type": "integer",
-        "default": 5,
+        "default": 10,
         "minimum": 2,
         "maximum": 30,
         "description": "How long to wait for devices to respond during discovery"

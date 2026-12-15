@@ -52,6 +52,9 @@ class TapoPlatform {
     this.password = config.password;
     this.broadcastAddress = config.broadcastAddress || '255.255.255.255';
     this.discoveryTimeout = config.discoveryTimeout || 10;
+    this.deviceAddresses = (config.deviceAddresses || [])
+      .map((address) => String(address).trim())
+      .filter(Boolean);
     // Discovery is a slow UDP broadcast — it only needs to run often enough
     // to notice new or relocated devices.
     this.discoveryInterval = (config.pollingInterval || DEFAULT_DISCOVERY_INTERVAL) * 1000;
@@ -99,15 +102,73 @@ class TapoPlatform {
 
     this.log.info('Starting device discovery...');
 
-    let devices;
-    try {
-      devices = await this.client.discover(this.broadcastAddress, this.discoveryTimeout);
-    } catch (err) {
-      this.log.error('Device discovery failed:', err.message);
+    // Broadcast covers the local segment; each configured address is probed
+    // directly, which is the only way to reach devices on another subnet.
+    const targets = [this.broadcastAddress, ...this.deviceAddresses];
+    const results = await Promise.allSettled(
+      targets.map((target) => this.client.discover(target, this.discoveryTimeout)),
+    );
+
+    const devicesById = new Map();
+    const failuresByIp = new Map();
+    let anyScanSucceeded = false;
+
+    results.forEach((result, i) => {
+      const target = targets[i];
+      if (result.status === 'rejected') {
+        this.log.error('Device discovery via %s failed: %s', target, result.reason.message);
+        return;
+      }
+      anyScanSucceeded = true;
+      const { devices, errors } = result.value;
+      for (const device of devices) {
+        devicesById.set(device.deviceId, device);
+      }
+      for (const failure of errors) {
+        // Socket-level errors are reported against the broadcast address;
+        // anything else is a device that answered but couldn't be set up.
+        if (i === 0 && failure.ip === target) {
+          this.log.error('Device discovery via %s failed: %s', target, failure.message);
+        } else {
+          failuresByIp.set(failure.ip, failure.message);
+        }
+      }
+      if (i > 0 && devices.length === 0 && errors.length === 0) {
+        this.log.warn(
+          'No response from %s. Check the IP address and that UDP port 20002 is reachable from Homebridge.',
+          target,
+        );
+      }
+    });
+
+    if (!anyScanSucceeded) {
       return;
     }
 
+    for (const [ip, message] of failuresByIp) {
+      if ([...devicesById.values()].some((device) => device.ip === ip)) {
+        continue;
+      }
+      this.log.warn(
+        'Device at %s answered discovery but could not be set up: %s. ' +
+          'Check your TP-Link email/password, and that Third-Party Compatibility ' +
+          'is enabled in the Tapo app (Me > Tapo Lab).',
+        ip,
+        message,
+      );
+    }
+
+    const devices = [...devicesById.values()];
     this.log.info('Discovered %d device(s)', devices.length);
+
+    if (devices.length === 0 && failuresByIp.size === 0) {
+      this.log.warn(
+        'No Tapo devices answered the broadcast to %s. Broadcasts do not cross routers, ' +
+          'so if your devices are on another subnet or VLAN (or Homebridge runs in Docker ' +
+          'without host networking), list their IPs under "deviceAddresses".',
+        this.broadcastAddress,
+      );
+    }
 
     const discoveredUuids = new Set();
 

@@ -54,6 +54,22 @@ pub struct DiscoveredDevice {
     pub nickname: String,
 }
 
+/// A device that answered discovery but couldn't be identified, usually
+/// because logging in with the configured account failed.
+#[napi(object)]
+#[derive(Debug, Clone)]
+pub struct DiscoveryFailure {
+    pub ip: String,
+    pub message: String,
+}
+
+#[napi(object)]
+#[derive(Debug, Clone)]
+pub struct DiscoveryReport {
+    pub devices: Vec<DiscoveredDevice>,
+    pub errors: Vec<DiscoveryFailure>,
+}
+
 // ── TapoClient ─────────────────────────────────────────────────────────
 
 #[napi]
@@ -69,7 +85,9 @@ impl TapoClient {
         Self { email, password }
     }
 
-    /// Discover all Tapo devices on the local network.
+    /// Discover Tapo devices by sending the discovery query to `broadcast_addr`.
+    /// Pass a broadcast address to scan a whole segment, or a single device
+    /// IP to probe just that device (works across subnets/VLANs).
     /// `broadcast_addr` defaults to "255.255.255.255" if not provided.
     /// `timeout_secs` defaults to 5 if not provided.
     #[napi]
@@ -77,7 +95,7 @@ impl TapoClient {
         &self,
         broadcast_addr: Option<String>,
         timeout_secs: Option<u32>,
-    ) -> Result<Vec<DiscoveredDevice>> {
+    ) -> Result<DiscoveryReport> {
         let email = self.email.clone();
         let password = self.password.clone();
         let addr = broadcast_addr.unwrap_or_else(|| "255.255.255.255".to_string());

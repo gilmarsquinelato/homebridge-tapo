@@ -27,6 +27,18 @@ export interface DiscoveredDevice {
   ip: string
   nickname: string
 }
+/**
+ * A device that answered discovery but couldn't be identified, usually
+ * because logging in with the configured account failed.
+ */
+export interface DiscoveryFailure {
+  ip: string
+  message: string
+}
+export interface DiscoveryReport {
+  devices: Array<DiscoveredDevice>
+  errors: Array<DiscoveryFailure>
+}
 export declare class TapoPlug {
   turnOn(): Promise<void>
   turnOff(): Promise<void>
@@ -62,11 +74,13 @@ export declare class TapoPowerStrip {
 export declare class TapoClient {
   constructor(email: string, password: string)
   /**
-   * Discover all Tapo devices on the local network.
+   * Discover Tapo devices by sending the discovery query to `broadcast_addr`.
+   * Pass a broadcast address to scan a whole segment, or a single device
+   * IP to probe just that device (works across subnets/VLANs).
    * `broadcast_addr` defaults to "255.255.255.255" if not provided.
    * `timeout_secs` defaults to 5 if not provided.
    */
-  discover(broadcastAddr?: string | undefined | null, timeoutSecs?: number | undefined | null): Promise<Array<DiscoveredDevice>>
+  discover(broadcastAddr?: string | undefined | null, timeoutSecs?: number | undefined | null): Promise<DiscoveryReport>
   /** Connect to a plug device by IP address. Returns a TapoPlug handler. */
   plug(ip: string): Promise<TapoPlug>
   /** Connect to a plug with energy monitoring by IP address. */
