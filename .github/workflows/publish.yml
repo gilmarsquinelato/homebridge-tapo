@@ -21,10 +21,13 @@ jobs:
         settings:
           - host: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            node: linux-x64-gnu
           - host: ubuntu-latest
             target: aarch64-unknown-linux-gnu
+            node: linux-arm64-gnu
           - host: ubuntu-latest
             target: armv7-unknown-linux-gnueabihf
+            node: linux-arm-gnueabihf
           - host: macos-latest
             target: aarch64-apple-darwin
           - host: macos-latest
@@ -45,36 +48,38 @@ jobs:
         with:
           targets: ${{ matrix.settings.target }}
 
-      - name: Install cross-compilation tools (aarch64-linux)
-        if: matrix.settings.target == 'aarch64-unknown-linux-gnu'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+      - name: Install zig
+        if: runner.os == 'Linux'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
 
-      - name: Install cross-compilation tools (armv7-linux)
-        if: matrix.settings.target == 'armv7-unknown-linux-gnueabihf'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
+      - name: Install cargo-zigbuild
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild
 
       - run: npm install
 
-      - name: Set cross-compilation linker (aarch64-linux)
-        if: matrix.settings.target == 'aarch64-unknown-linux-gnu'
-        run: |
-          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> $GITHUB_ENV
-          echo "CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc" >> $GITHUB_ENV
-          echo "CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++" >> $GITHUB_ENV
-
-      - name: Set cross-compilation linker (armv7-linux)
-        if: matrix.settings.target == 'armv7-unknown-linux-gnueabihf'
-        run: |
-          echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc" >> $GITHUB_ENV
-          echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc" >> $GITHUB_ENV
-          echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++" >> $GITHUB_ENV
-
-      - name: Build native module
+      - name: Build native module (macOS)
+        if: runner.os == 'macOS'
         run: npx napi build --platform --release --target ${{ matrix.settings.target }}
+
+      # Link against glibc 2.17 instead of the runner's own (2.39), so the
+      # module still loads on older systems such as Synology DSM (#1).
+      - name: Build native module (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo zigbuild --release --target ${{ matrix.settings.target }}.2.17
+          cp target/${{ matrix.settings.target }}/release/libhomebridge_tapo.so homebridge-tapo.${{ matrix.settings.node }}.node
+
+      - name: Check glibc requirement
+        if: runner.os == 'Linux'
+        run: |
+          required=$(readelf --dyn-syms -W *.node | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "Requires $required"
+          test "$required" = "GLIBC_2.17"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

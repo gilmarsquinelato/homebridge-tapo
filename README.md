@@ -20,7 +20,7 @@ Devices are **automatically discovered** on your local network — no manual IP 
 npm install -g homebridge-tapo
 ```
 
-Or install via the Homebridge UI. Requires Rust toolchain for building native bindings.
+Or install via the Homebridge UI. Prebuilt binaries are included for macOS (x64, arm64) and Linux (x64, arm64, armv7; glibc 2.17 or newer, which covers Synology DSM and older Debian/RHEL releases).
 
 ## Configuration
 
@@ -68,6 +68,8 @@ To run as a child bridge (recommended), add the `_bridge` section with a unique 
   ```
 
 - **"answered discovery but could not be set up" in the log:** the device was found but logging in failed. Double-check your TP-Link email/password and enable **Third-Party Compatibility** in the Tapo app (Me → Tapo Lab).
+
+- **`HASH_MISMATCH` errors:** the email is part of the login hash, so it must match your TP-Link account exactly, including capitalization.
 
 ## Building from Source
 
